@@ -1,6 +1,11 @@
 import path from 'path';
 import glob from 'fast-glob';
-import { Plugin } from 'vite';
+import {
+  defaultClientConditions,
+  defineConfig,
+  mergeConfig,
+  Plugin,
+} from 'vite';
 import config from '../../vite.config.default';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import sveltePreprocess from 'svelte-preprocess';
@@ -60,11 +65,26 @@ function viteSvelteDts(): Plugin {
   };
 }
 
-export default config(path.resolve(__dirname, 'src/main.ts'), 'rrwebPlayer', {
-  plugins: [
-    viteSvelteDts(),
-    svelte({
-      preprocess: [sveltePreprocess({ typescript: true })],
-    }),
-  ],
-});
+const baseConfig = config(
+  path.resolve(__dirname, 'src/main.ts'),
+  'rrwebPlayer',
+  {
+    plugins: [
+      viteSvelteDts(),
+      svelte({
+        preprocess: [sveltePreprocess({ typescript: true })],
+      }),
+    ],
+  },
+);
+
+// Vite 6 no longer adds its default client conditions (incl. `browser`) when a
+// plugin sets `resolve.conditions`, so @sveltejs/vite-plugin-svelte's
+// `['svelte']` would resolve Svelte's SSR runtime (no-op `onMount`).
+export default defineConfig((env) =>
+  mergeConfig(typeof baseConfig === 'function' ? baseConfig(env) : baseConfig, {
+    resolve: {
+      conditions: [...defaultClientConditions],
+    },
+  }),
+);
